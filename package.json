@@ -1,0 +1,22 @@
+{
+  "name": "privacy-portal",
+  "version": "0.1.0",
+  "description": "Agent Skill and portable policy helpers for first-party privacy centers",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./privacy-portal/assets/privacy-policy.mjs"
+  },
+  "files": [
+    "privacy-portal",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test privacy-portal/assets/privacy-policy.test.mjs"
+  }
+}
