@@ -1,8 +1,6 @@
 # Privacy Portal
 
-[简体中文](README.md) · **English**
-
-Design and integrate a privacy center for data exports, account deletion, login history, third-party grants and versioned policies. Five pure Node.js functions evaluate download eligibility, check recent verification proofs and filter login events for the signed-in owner.
+This project combines a privacy center design guide with five Node.js functions for download eligibility, recent verification, and login history. The guide also covers data exports, account deletion, third-party permissions, and policy versions.
 
 [Policy module](privacy-portal/assets/privacy-policy.mjs) · [Workflows](privacy-portal/references/workflow.md) · [API and record contracts](privacy-portal/references/integration.md) · [Acceptance checklist](privacy-portal/references/acceptance.md)
 

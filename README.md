@@ -1,22 +1,20 @@
-# 隐私门户 Privacy Portal
+# Privacy Portal
 
-**简体中文** · [English](README.en.md)
+This project combines a privacy center design guide with five Node.js functions for download eligibility, recent verification, and login history. The guide also covers data exports, account deletion, third-party permissions, and policy versions.
 
-面向网站和应用的隐私中心设计与集成指南，覆盖数据导出、账号删除、登录历史、第三方授权处理和政策版本管理。配套 Node.js 模块提供五个纯函数，用于判断能否签发下载链接、核对近期身份验证证明，以及筛选本人可见的登录事件。
+[Policy module](privacy-portal/assets/privacy-policy.mjs) · [Workflows](privacy-portal/references/workflow.md) · [API and record contracts](privacy-portal/references/integration.md) · [Acceptance checklist](privacy-portal/references/acceptance.md)
 
-[策略模块](privacy-portal/assets/privacy-policy.mjs) · [工作流](privacy-portal/references/workflow.md) · [接口与数据契约](privacy-portal/references/integration.md) · [验收清单](privacy-portal/references/acceptance.md)
+> The application supplies authentication, authorization, private storage, URL signing, jobs and database transactions. The functions evaluate trusted records without downloading files, deleting accounts, consuming proofs or sending email.
 
-> 应用负责认证、授权、私有存储、签名、任务调度和数据库事务。函数仅根据传入的可信记录做判断，不会下载文件、删除账号、消费证明或发送邮件。
+## Evaluate two download requests
 
-## 验证下载链接的有效期
-
-使用 Node.js 20 或更高版本。模块使用 ES Module，无第三方运行时依赖。在应用目录中安装，或从本仓库根目录直接运行示例。
+Use Node.js 20 or newer. The ES module has no third-party runtime dependencies. Install it in an application or run the example directly from this repository’s root.
 
 ```sh
 npm install github:matin-lauds/privacy-portal
 ```
 
-将下例保存为 `demo.mjs`，执行 `node demo.mjs`。例中的账号、会话、任务和时间均为虚构数据。实际接入时应从已认证会话及服务端记录中获取这些值。
+Save the following as `demo.mjs` and run `node demo.mjs`. The account, session, job and time are synthetic. In a real application, obtain these values from a verified session and protected server records.
 
 ```js
 import {
@@ -52,40 +50,40 @@ true
 false
 ```
 
-首次判断时文件还剩 2.6 秒有效期，最多可签发 2 秒链接。两秒后只剩 0.6 秒，模块拒绝签发。最后两行分别展示未使用和已使用的删除证明，函数本身不会改变证明状态。
+With 2.6 seconds of file lifetime remaining, the decision allows a two-second link. Two seconds later, only 0.6 seconds remain and the request is denied. The last two calls compare an unused deletion proof with a consumed one. The function leaves the original proof untouched.
 
-## 导出与下载
+## Export and download decisions
 
-生成进度和审核结论是两个字段。生成任务可从 `queued` 进入 `processing`，完成后为 `ready` 或 `failed`，到期后由应用标记 `expired`。启用审核时，另行记录 `pending`、`approved` 或 `rejected`。文件已生成仍可能需要审核。
+Keep generation and review in separate fields. A job progresses from `queued` to `processing`, then `ready` or `failed`. The application marks expired artifacts as `expired`. When review applies, record `pending`, `approved` or `rejected` independently. A generated file may still be awaiting approval.
 
-`exportObjectKey(subjectId, requestId)` 生成 `subjectId/requestId.json`。两个标识各限 1–128 个英文字母、数字、下划线或连字符，非法输入抛出 `TypeError`。下载时，`exportDownloadDecision` 按下列顺序判断，失败返回 `{ ok: false, code }`。
+`exportObjectKey(subjectId, requestId)` builds `subjectId/requestId.json`. Each component accepts 1–128 ASCII letters, digits, underscores or hyphens. Invalid components throw `TypeError`. The following table shows the order of checks in `exportDownloadDecision`. Denials return `{ ok: false, code }`.
 
-| 结果 | 触发条件 |
+| Result | Condition |
 | --- | --- |
-| `not_found` | 任务不存在、主体或编号无效，或任务属于其他账号。统一返回值避免披露其他账号的任务。 |
-| `review_required` | 服务端启用了 `reviewRequired` 且审核结果尚未通过。默认关闭审核要求。 |
-| `not_ready` | 任务状态不是 `ready`，或对象路径与账号、请求编号不一致。 |
-| `invalid_expiry` | 当前时间、过期时间或链接寿命上限无效。时间使用毫秒，`maxSeconds` 使用正整数秒。 |
-| `expired` | 文件已过期，或剩余时间不足一整秒。 |
-| `ok: true` | 只对返回的 `objectKey` 签名。`ttlSeconds` 取文件剩余完整秒数与 `maxSeconds` 中的较小值，默认上限 900 秒。 |
+| `not_found` | Missing job, invalid identity or ID, or another owner’s job. A shared response avoids exposing another account’s requests. |
+| `review_required` | The server enables `reviewRequired` and approval is missing. The default is false. |
+| `not_ready` | State differs from `ready` or the object key does not match the owner and request ID. |
+| `invalid_expiry` | Invalid clock, expiration or link limit. Timestamps use milliseconds. `maxSeconds` takes a positive integer in seconds. |
+| `expired` | The file has expired or has less than one full second left. |
+| `ok: true` | Sign only the returned `objectKey`. The shorter of the remaining whole seconds and `maxSeconds` determines `ttlSeconds`. The default cap is 900 seconds. |
 
-创建任务时校验账号归属并使用幂等键。后台按明确的数据清单查询，排除密钥、恢复码与他人记录。必要数据读取失败时应记录失败，私有文件写入成功后再标记就绪。下载前重新认证并按需检查近期证明，定期清理过期对象。
+Verify ownership and use an idempotency key when creating a job. Workers should query an explicit inventory, excluding secrets, recovery codes and other accounts’ data. Fail the job if a required dataset cannot be read. Mark it ready only after private storage succeeds. Recheck the session and any required recent proof before download, then schedule cleanup of expired objects.
 
-## 账号删除与身份核验
+## Account deletion and verification
 
-1. **确认范围。** 说明不可逆操作、待处理导出和保留例外。`deletionIntentAllowed` 要求 `confirmed === true`，字符串 `"true"` 无效。
-2. **校验证明。** `isRecentProof` 检查账号、会话和用途是否一致。删除要求用途为 `delete-account`，且 `consumed === false`。验证时间不能晚于当前时间，默认最多相隔 300,000 毫秒，证明的过期时间必须晚于当前时间。
-3. **原子消费。** 在服务端事务中再次检查并消费未使用的证明，创建可重试、可追踪的清理任务。单次函数返回 `true` 无法避免并发重复提交。
-4. **执行与报告。** 撤销会话、阻止新写入、处理在途任务，并按策略清理或匿名化数据。分别记录第三方授权撤销成功、失败或暂不可用的情况，向用户说明实际进度。
+1. **Explain the scope.** Describe irreversibility, pending exports and retention exceptions. `deletionIntentAllowed` requires `confirmed === true`. The string `"true"` fails.
+2. **Check the proof.** `isRecentProof` checks account, session and purpose. Deletion requires `delete-account` and `consumed === false`. The verification time cannot be in the future and must be at most 300,000 milliseconds old by default. Expiration must be strictly later than the current time.
+3. **Consume atomically.** Recheck and consume the unused proof in a server-side transaction and create a traceable, retryable cleanup job. A successful predicate alone cannot prevent concurrent reuse.
+4. **Execute and report.** Revoke sessions, prevent new writes, resolve work in progress and delete or anonymize records under the applicable policy. Report third-party grant revocation separately as successful, failed or unavailable.
 
-## 登录历史和政策版本
+## Login history and policy versions
 
-- `visibleLoginEvents` 仅保留本人在时间窗口内的有效记录，排除未来事件并按时间倒序排列。默认最近 7 天、最多 50 条，可配置 1–365 天和 1–100 条。结果只含时间、事件类型、提供商、设备及浏览器标签。界面仍需转义显示文本，数据库查询仍需限制归属和分页。
-- 政策发布与同意记录属于集成流程。发布前校验管理员权限和修订版本，公开展示生效内容。由服务端记录用户实际看到的版本、确认账号与时间。具体保留规则和合规要求由接入方评估。
+- `visibleLoginEvents` filters to the owner’s valid events within the retention window, excludes future records and sorts newest first. Defaults are seven days and 50 entries. Supported limits are 1–365 days and 1–100 entries. Results contain only time, event kind, provider, device and browser labels. Escape labels on display and enforce ownership and pagination in the database.
+- The workflow guide covers policy publication and consent receipts. Check publisher permissions and revisions before publishing, expose effective content, and record the versions actually shown along with verified identity and server time. The application must assess its own retention and compliance requirements.
 
-## 在编程助手中使用
+## Install the Agent Skill
 
-在目标项目根目录运行以下命令，将包含 [SKILL.md](privacy-portal/SKILL.md)、示例和参考资料的内层目录复制到技能目录。跨项目使用时，将同一目录放到 `~/.agents/skills/`。其他兼容的编程助手也可以直接导入该目录。
+From the target project's root, copy the inner directory containing [SKILL.md](privacy-portal/SKILL.md), its assets and references. For user-wide use, place the same directory in `~/.agents/skills/`. Other compatible assistants can import that directory directly.
 
 ```bash
 git clone https://github.com/matin-lauds/privacy-portal.git
@@ -104,11 +102,11 @@ Copy-Item -Recurse privacy-portal/privacy-portal .agents/skills/
 
 </details>
 
-下面的示例可直接用于 Codex。
+Try this request in Codex.
 
-> $privacy-portal 沿用现有会话与数据库，设计个人数据导出和删除工作流，验证跨账号请求、短时链接和证明重复使用。
+> $privacy-portal Design export and deletion workflows around our existing sessions and database. Test cross-account requests, expiring links and repeated proof use.
 
-## 验证
+## Verification
 
 ```sh
 git clone https://github.com/matin-lauds/privacy-portal.git
@@ -116,8 +114,8 @@ cd privacy-portal
 npm test
 ```
 
-[六项单元测试](privacy-portal/assets/privacy-policy.test.mjs)覆盖对象路径、证明绑定与时效、下载归属与期限、审核状态、删除确认和登录事件筛选。接入时另测并发消费、存储签名、异步任务重试及第三方撤销失败。测试仅验证合成数据下的策略行为。
+[Six unit tests](privacy-portal/assets/privacy-policy.test.mjs) cover object keys, proof bindings and freshness, download ownership and expiry, review state, deletion confirmation and event filtering. Separately test concurrent proof consumption, storage signing, job retries and external revocation failures. The suite exercises policy decisions using synthetic data.
 
-## 许可证
+## License
 
-[MIT](LICENSE)。接入应用的其他依赖保留各自的许可证。
+[MIT](LICENSE). Third-party dependencies retain their respective licenses.
