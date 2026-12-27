@@ -11,7 +11,7 @@ This project combines a privacy center design guide with five Node.js functions 
 Use Node.js 20 or newer. The ES module has no third-party runtime dependencies. Install it in an application or run the example directly from this repository’s root.
 
 ```sh
-npm install github:matin-lauds/Sanctum-Privacy
+npm install github:matin-lauds/privacy-portal
 ```
 
 Save the following as `demo.mjs` and run `node demo.mjs`. The account, session, job and time are synthetic. In a real application, obtain these values from a verified session and protected server records.
@@ -86,7 +86,7 @@ Verify ownership and use an idempotency key when creating a job. Workers should 
 From the target project's root, copy the inner directory containing [SKILL.md](privacy-portal/SKILL.md), its assets and references. For user-wide use, place the same directory in `~/.agents/skills/`. Other compatible assistants can import that directory directly.
 
 ```bash
-git clone https://github.com/matin-lauds/Sanctum-Privacy.git privacy-portal
+git clone https://github.com/matin-lauds/privacy-portal.git
 mkdir -p .agents/skills
 cp -R privacy-portal/privacy-portal .agents/skills/
 ```
@@ -95,7 +95,7 @@ cp -R privacy-portal/privacy-portal .agents/skills/
 <summary>Windows PowerShell</summary>
 
 ```powershell
-git clone https://github.com/matin-lauds/Sanctum-Privacy.git privacy-portal
+git clone https://github.com/matin-lauds/privacy-portal.git
 New-Item -ItemType Directory -Force .agents/skills | Out-Null
 Copy-Item -Recurse privacy-portal/privacy-portal .agents/skills/
 ```
@@ -109,7 +109,7 @@ Try this request in Codex.
 ## Verification
 
 ```sh
-git clone https://github.com/matin-lauds/Sanctum-Privacy.git privacy-portal
+git clone https://github.com/matin-lauds/privacy-portal.git
 cd privacy-portal
 npm test
 ```
