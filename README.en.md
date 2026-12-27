@@ -1,102 +1,123 @@
 # Privacy Portal
 
-[简体中文](README.md) · English
+[简体中文](README.md) · **English**
 
-Build a first-party privacy center with data export, verified account deletion, login history, consent and staff workflows. The included dependency-free Node.js policy helpers integrate with your existing auth, storage, email and authorization.
+Design and integrate a privacy center for data exports, account deletion, login history, third-party grants and versioned policies. Five pure Node.js functions evaluate download eligibility, check recent verification proofs and filter login events for the signed-in owner.
 
-## Features
+[Policy module](privacy-portal/assets/privacy-policy.mjs) · [Workflows](privacy-portal/references/workflow.md) · [API and record contracts](privacy-portal/references/integration.md) · [Acceptance checklist](privacy-portal/references/acceptance.md)
 
-| Feature | Included guidance |
+> The application supplies authentication, authorization, private storage, URL signing, jobs and database transactions. The functions evaluate trusted records without downloading files, deleting accounts, consuming proofs or sending email.
+
+## Evaluate two download requests
+
+Use Node.js 20 or newer. The ES module has no third-party runtime dependencies. Install it in an application or run the example directly from this repository’s root.
+
+```sh
+npm install github:matin-lauds/privacy-portal
+```
+
+Save the following as `demo.mjs` and run `node demo.mjs`. The account, session, job and time are synthetic. In a real application, obtain these values from a verified session and protected server records.
+
+```js
+import {
+  exportObjectKey, exportDownloadDecision, deletionIntentAllowed
+} from 'privacy-portal'
+
+const nowMs = 1_900_000_000_000
+const actor = { userId: 'demo_user', sessionId: 'demo_session' }
+const job = {
+  userId: actor.userId, id: 'export_1',
+  state: 'ready', review: 'approved',
+  objectKey: exportObjectKey(actor.userId, 'export_1'),
+  expiresAtMs: nowMs + 2600
+}
+const request = { actor, job, nowMs, reviewRequired: true }
+const decision = exportDownloadDecision(request)
+console.log(decision.ok, decision.objectKey, decision.ttlSeconds)
+console.log(exportDownloadDecision({ ...request, nowMs: nowMs + 2000 }).code)
+
+const proof = {
+  ...actor, purpose: 'delete-account', consumed: false,
+  verifiedAtMs: nowMs - 1000, expiresAtMs: nowMs + 60000
+}
+const intent = { actor, confirmed: true, proof, nowMs }
+console.log(deletionIntentAllowed(intent))
+console.log(deletionIntentAllowed({ ...intent, proof: { ...proof, consumed: true } }))
+```
+
+```text
+true demo_user/export_1.json 2
+expired
+true
+false
+```
+
+With 2.6 seconds of file lifetime remaining, the decision allows a two-second link. Two seconds later, only 0.6 seconds remain and the request is denied. The last two calls compare an unused deletion proof with a consumed one. The function leaves the original proof untouched.
+
+## Export and download decisions
+
+Keep generation and review in separate fields. A job progresses from `queued` to `processing`, then `ready` or `failed`. The application marks expired artifacts as `expired`. When review applies, record `pending`, `approved` or `rejected` independently. A generated file may still be awaiting approval.
+
+`exportObjectKey(subjectId, requestId)` builds `subjectId/requestId.json`. Each component accepts 1–128 ASCII letters, digits, underscores or hyphens. Invalid components throw `TypeError`. The following table shows the order of checks in `exportDownloadDecision`. Denials return `{ ok: false, code }`.
+
+| Result | Condition |
 | --- | --- |
-| Personal data export | Durable request states, owner-scoped export, private files, expiry, bounded signed URL and optional independent review |
-| Permanent account deletion | Explicit confirmation, recent purpose-bound verification, one-use challenge, idempotent cleanup, session revocation and accurate processor outcomes |
-| Login history | Owner-only records, bounded retention and display-safe event projection |
-| Legal documents | Public read-only effective versions, protected publishing, revision conflict detection and safe rendering |
-| Consent | Receipt for the exact presented document versions, with server-derived account and acceptance time |
-| Staff workflows | Explicit permission checks, separate generation and review status, minimal audit and safe retry |
+| `not_found` | Missing job, invalid identity or ID, or another owner’s job. A shared response avoids exposing another account’s requests. |
+| `review_required` | The server enables `reviewRequired` and approval is missing. The default is false. |
+| `not_ready` | State differs from `ready` or the object key does not match the owner and request ID. |
+| `invalid_expiry` | Invalid clock, expiration or link limit. Timestamps use milliseconds. `maxSeconds` takes a positive integer in seconds. |
+| `expired` | The file has expired or has less than one full second left. |
+| `ok: true` | Sign only the returned `objectKey`. The shorter of the remaining whole seconds and `maxSeconds` determines `ttlSeconds`. The default cap is 900 seconds. |
 
-This skill does not include production account data, application secrets, server configuration or a remote identity service. It does not itself prove legal compliance. Adapt the target application's obligations, retention policy, identity security and review process.
+Verify ownership and use an idempotency key when creating a job. Workers should query an explicit inventory, excluding secrets, recovery codes and other accounts’ data. Fail the job if a required dataset cannot be read. Mark it ready only after private storage succeeds. Recheck the session and any required recent proof before download, then schedule cleanup of expired objects.
 
-## 1. Install the Agent Skill
+## Account deletion and verification
 
-Clone this repository from the target project and copy the **inner** folder containing `SKILL.md` into its skills directory:
+1. **Explain the scope.** Describe irreversibility, pending exports and retention exceptions. `deletionIntentAllowed` requires `confirmed === true`. The string `"true"` fails.
+2. **Check the proof.** `isRecentProof` checks account, session and purpose. Deletion requires `delete-account` and `consumed === false`. The verification time cannot be in the future and must be at most 300,000 milliseconds old by default. Expiration must be strictly later than the current time.
+3. **Consume atomically.** Recheck and consume the unused proof in a server-side transaction and create a traceable, retryable cleanup job. A successful predicate alone cannot prevent concurrent reuse.
+4. **Execute and report.** Revoke sessions, prevent new writes, resolve work in progress and delete or anonymize records under the applicable policy. Report third-party grant revocation separately as successful, failed or unavailable.
+
+## Login history and policy versions
+
+- `visibleLoginEvents` filters to the owner’s valid events within the retention window, excludes future records and sorts newest first. Defaults are seven days and 50 entries. Supported limits are 1–365 days and 1–100 entries. Results contain only time, event kind, provider, device and browser labels. Escape labels on display and enforce ownership and pagination in the database.
+- The workflow guide covers policy publication and consent receipts. Check publisher permissions and revisions before publishing, expose effective content, and record the versions actually shown along with verified identity and server time. The application must assess its own retention and compliance requirements.
+
+## Install the Agent Skill
+
+From the target project's root, copy the inner directory containing [SKILL.md](privacy-portal/SKILL.md), its assets and references. For user-wide use, place the same directory in `~/.agents/skills/`. Other compatible assistants can import that directory directly.
 
 ```bash
-git clone https://github.com/auraliushale-rgb/privacy-portal.git
+git clone https://github.com/matin-lauds/privacy-portal.git
 mkdir -p .agents/skills
 cp -R privacy-portal/privacy-portal .agents/skills/
 ```
 
-For Windows PowerShell:
+<details>
+<summary>Windows PowerShell</summary>
 
 ```powershell
-git clone https://github.com/auraliushale-rgb/privacy-portal.git
+git clone https://github.com/matin-lauds/privacy-portal.git
 New-Item -ItemType Directory -Force .agents/skills | Out-Null
 Copy-Item -Recurse privacy-portal/privacy-portal .agents/skills/
 ```
 
-For user-wide installation, copy the inner folder into `~/.agents/skills/`. In Codex use:
+</details>
 
-```text
-$privacy-portal
-```
+Try this request in Codex.
 
-Example: "Use the privacy-portal skill to build a privacy center using my existing account API, database and design system. Include export, permanent deletion, login history and versioned privacy notices."
+> $privacy-portal Design export and deletion workflows around our existing sessions and database. Test cross-account requests, expiring links and repeated proof use.
 
-Other Agent Skills-compatible assistants can import the same folder using their own supported installation process.
+## Verification
 
-## 2. Use the runtime helpers
-
-Requirements: Node.js 20+, npm, and a trusted server environment.
-
-```bash
-npm install github:auraliushale-rgb/privacy-portal
-```
-
-```js
-import { exportDownloadDecision, deletionIntentAllowed } from 'privacy-portal';
-
-// actor and exportJob are returned by YOUR verified session and database layers.
-const decision = exportDownloadDecision({
-  actor: verifiedActor,
-  job: exportJob,
-  reviewRequired: false // server-configured policy
-});
-
-if (decision.ok) {
-  // Sign only decision.objectKey, expiring in decision.ttlSeconds.
-}
-```
-
-`exportObjectKey` validates path segments; `exportDownloadDecision` checks ownership, optional review, readiness, canonical object key and expiry. `isRecentProof` checks server-verified user/session/purpose and freshness. `deletionIntentAllowed` checks explicit confirmation and appropriate proof. `visibleLoginEvents` projects bounded owner-visible records.
-
-These are pure functions: no third-party access, token signing, database mutation, storage, session validation, one-use proof consumption, background deletion, or rate limiting is performed. Your server must supply verified state, enforce transactional replay protection and route authorization, and implement actual operations.
-
-## 3. Workflow
-
-1. **Data access:** Authenticate the current account, create one durable export request, assemble only authorized datasets and record completion after private storage succeeds.
-2. **Download:** Require ownership and configured verification, sign only the exact validated object, cap signed-link lifetime by file expiry, then clean up expired artifacts.
-3. **Deletion:** Ask for explicit confirmation and fresh purpose-bound proof; consume proof once and enqueue an idempotent, auditable cleanup operation. Revoke sessions and processor grants where possible. Do not claim a failed or unavailable provider revocation succeeded.
-4. **Security activity:** Read owner-scoped login events, apply configured retention and paginate. Escape bounded display labels.
-5. **Legal content:** Publish revisions with staff permission and optimistic compare-and-set, sanitize rendered markup, expose only effective policy versions publicly, and store consent receipts against the actual displayed versions.
-
-## 4. Files and references
-
-- [Skill](privacy-portal/SKILL.md)
-- [Workflow design](privacy-portal/references/workflow.md)
-- [Integration contracts and example routes](privacy-portal/references/integration.md)
-- [Acceptance checklist](privacy-portal/references/acceptance.md)
-- [Pure policy helpers](privacy-portal/assets/privacy-policy.mjs)
-- [Tests](privacy-portal/assets/privacy-policy.test.mjs)
-
-## 5. Run tests
-
-```bash
+```sh
+git clone https://github.com/matin-lauds/privacy-portal.git
+cd privacy-portal
 npm test
 ```
 
-The six unit tests exercise path traversal rejection, subject/session/purpose binding, proof freshness, export ownership/expiry and URL caps, generation versus review status, explicit deletion confirmation, and filtered login-history projection. Use synthetic data for all integration testing. The tests do not certify a live service or legal compliance.
+[Six unit tests](privacy-portal/assets/privacy-policy.test.mjs) cover object keys, proof bindings and freshness, download ownership and expiry, review state, deletion confirmation and event filtering. Separately test concurrent proof consumption, storage signing, job retries and external revocation failures. The suite exercises policy decisions using synthetic data.
 
 ## License
 
-[MIT](LICENSE). Third-party libraries in an integrating application remain subject to their own licenses.
+[MIT](LICENSE). Third-party dependencies retain their respective licenses.
