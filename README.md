@@ -127,6 +127,20 @@ npm test
 
 [Unit tests](privacy-portal/assets/privacy-policy.test.mjs) cover object keys, proof bindings and freshness, download ownership and expiry, review state, deletion confirmation and event filtering. Separately test concurrent proof consumption, storage signing, job retries and external revocation failures. The suite exercises policy decisions using synthetic data.
 
+## GitHub Packages
+
+For projects that use npm, [configure GitHub Packages authentication](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-npm-registry#authenticating-to-github-packages) with `read:packages`. Add this scope to your project’s `.npmrc` and keep credentials in your user configuration.
+
+~~~ini
+@matin-lauds:registry=https://npm.pkg.github.com
+~~~
+
+~~~sh
+npm install @matin-lauds/privacy-portal
+~~~
+
+Use `@matin-lauds/privacy-portal` as the module name when importing this version. To install the skill manually, copy `node_modules/@matin-lauds/privacy-portal/privacy-portal/` into your agent’s skills directory. You can also [download a release ZIP](https://github.com/matin-lauds/privacy-portal/releases) without registry credentials.
+
 ## License
 
 [Noncommercial License 1.0](LICENSE) · Copyright © 2026 Amireux ([@matin-lauds](https://github.com/matin-lauds)).
