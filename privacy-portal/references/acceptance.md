@@ -16,4 +16,4 @@ Use synthetic accounts and isolated storage. Never access or mutate real user re
 - Unsafe HTML and URL schemes are rejected/escaped. Effective revision shown and consent receipt version match.
 - All provider credentials remain server-side. Logs and analytics contain no raw verification secrets or private export URLs.
 
-Run included policy-unit tests with `npm test`; these do not establish correctness of a production database, identity service, external revocation, HTTP routes or legal obligations. Add integration and browser tests to the target project.
+Run `node --test assets/privacy-policy.test.mjs` from the skill directory with Node.js 20+ or `npm test` from the full repository root. Add integration and browser tests for the host database, identity service, external revocation and HTTP routes. Assess legal requirements separately.

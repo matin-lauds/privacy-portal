@@ -1,11 +1,12 @@
 ---
 name: privacy-portal
 description: Implement or review a first-party privacy center with personal data exports, verified permanent account deletion, login activity, versioned legal documents, consent receipts, and restricted staff workflows.
+license: Noncommercial use only. See LICENSE for terms and commercial permissions.
 ---
 
-# Privacy portal
+# Privacy Portal
 
-Use this skill when implementing a privacy center for an application that has its own accounts, authenticated sessions and data store. Keep the application's own branding, providers, data model, and policy requirements. Do not import data or credentials from another project.
+Work on the requested flow only. For a review, trace ownership, verification, records and failure handling, then report findings and reproducible checks. For implementation, reuse the application's branding, providers, data model and policy requirements. Do not import data or credentials from another project.
 
 ## Workflow
 
@@ -18,6 +19,10 @@ Use this skill when implementing a privacy center for an application that has it
 7. Support public read-only policy documents and protected admin publishing with revision conflict detection, safe rendering and an auditable change history. Record consent against the exact version presented. Policy updates do not silently manufacture consent.
 8. Test as at least two synthetic users and a restricted admin. Confirm cross-user denial, expired links, concurrent requests, replay prevention, failed jobs, partial deletion recovery and safe document rendering.
 
+## Optional interface
+
+For a requested privacy UI, open [the offline example](assets/preview.html) and follow a simulated export into history. Use a charcoal navigation rail, a compact column of numbered steps and one high-contrast primary action. The example uses Times New Roman or [bundled Tinos](assets/fonts/tinos.css) and moves navigation above the content on small screens. Adapt review requirements and retention periods to the host.
+
 ## Included references
 
 - [Workflow](references/workflow.md): request-state, verification, export, deletion and login boundaries.
@@ -25,4 +30,6 @@ Use this skill when implementing a privacy center for an application that has it
 - [Acceptance](references/acceptance.md): security and regression checks.
 - [Helpers](assets/privacy-policy.mjs): portable policy functions. These do not connect to a provider, sign URLs, verify actual sessions, persist records, or delete anything by themselves.
 
-Use a configurable identity, storage and mail adapter rather than copying another application's deployment. Confirm applicable legal requirements with the application operator; this skill is engineering guidance, not a certification of legal compliance.
+To run the synthetic policy tests with Node.js 20+, use `node --test assets/privacy-policy.test.mjs` from the directory containing this `SKILL.md`. No package installation is needed. Confirm applicable legal requirements with the application operator. The engineering tests cannot certify legal compliance.
+
+For UI work, compare the rendered result with the [visual reference](references/preview.png). Keep the [font files and notices](assets/fonts/) together if reusing the sample styles.

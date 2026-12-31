@@ -35,6 +35,19 @@ test('generation status and optional review remain separate', () => {
   assert.equal(exportDownloadDecision({ actor, job: { ...job, review: 'pending' }, reviewRequired: false, nowMs: now }).ok, true);
   assert.equal(exportDownloadDecision({ actor, job: { ...job, state: 'processing' }, nowMs: now }).code, 'not_ready');
 });
+test('invalid review configuration or invalid clock cannot authorize signing', () => {
+  for (const reviewRequired of [null, 0, '', 'false']) {
+    assert.equal(exportDownloadDecision({ actor, job: { ...job, review: 'pending' }, nowMs: now, reviewRequired }).code, 'review_required');
+  }
+  assert.equal(exportDownloadDecision({ actor, job, nowMs: -1 }).code, 'invalid_expiry');
+});
+test('blank identifiers, non-strings and invalid proof times cannot authorize deletion', () => {
+  for (const bad of [{ userId: '  ' }, { sessionId: true }, { sessionId: '\t' }]) {
+    assert.equal(deletionIntentAllowed({ actor: { ...actor, ...bad }, confirmed: true,
+      proof: { ...proof, ...bad }, nowMs: now }), false);
+  }
+  assert.equal(deletionIntentAllowed({ actor, confirmed: true, proof: { ...proof, verifiedAtMs: -1 }, nowMs: 0 }), false);
+});
 
 test('permanent deletion needs explicit confirmation and recent proof', () => {
   assert.equal(deletionIntentAllowed({ actor, confirmed: true, proof, nowMs: now }), true);

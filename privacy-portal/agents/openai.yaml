@@ -1,4 +1,4 @@
 interface:
   display_name: "Privacy Portal"
-  short_description: "Build privacy centers, export/deletion flows and policy management"
-  default_prompt: "Use the privacy-portal skill to design and integrate a privacy center into my application's existing account, storage, and administration systems."
+  short_description: "Build privacy centers, data exports and account deletion"
+  default_prompt: "Use $privacy-portal to design owner-verified data exports and account deletion around our existing sessions and storage."

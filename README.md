@@ -1,6 +1,42 @@
 # Privacy Portal
 
-This project combines a privacy center design guide with five Node.js functions for download eligibility, recent verification, and login history. The guide also covers data exports, account deletion, third-party permissions, and policy versions.
+Use this Agent Skill to design a privacy center around existing accounts, storage and background jobs. It covers data exports, account deletion, login history, third-party permissions and policy versions.
+
+[Skill instructions](privacy-portal/SKILL.md) · [Visual reference](#visual-reference) · [Noncommercial license](#license)
+
+## Install the skill
+
+From the target project, use the [Skills CLI](https://github.com/vercel-labs/skills) with Node.js 22.20 or newer. Choose your agent when prompted.
+
+```sh
+npx skills add matin-lauds/privacy-portal --skill privacy-portal
+```
+
+For a specific agent, append `-a codex` or `-a claude-code`. To install manually, copy the whole [`privacy-portal/`](privacy-portal/) folder. Check for `.agents/skills/privacy-portal/SKILL.md` in Codex or `.claude/skills/privacy-portal/SKILL.md` in Claude Code. Other [compatible agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) may use a different directory.
+
+The optional Node.js package below is separate from the skill installation. If your assistant can read local files but has no skill installer, ask it to read [SKILL.md](privacy-portal/SKILL.md) and follow the linked references for your task.
+
+## Try it
+
+In Codex, try the following prompt. In Claude Code, start it with `/privacy-portal` instead.
+
+> $privacy-portal Review our data export and deletion flows. Test another owner's download, a link with less than a second left and reuse of a deletion proof. Use synthetic records.
+
+Look for a data inventory, ownership checks, a cleanup plan and tests that can run without accessing real accounts.
+
+## Visual reference
+
+![Privacy center with a dark navigation pane and three steps for requesting and downloading an export](privacy-portal/references/preview.png)
+
+Open [`privacy-portal/assets/preview.html`](privacy-portal/assets/preview.html) from a local checkout. Preview an export request, then advance the job through review, approval and expiry. The illustrative seven-day retention period is configurable in your service.
+
+### Typography
+
+The preview uses 15px body, 23px page title, 18px section headings and 14px navigation. The font stack is `"Times New Roman", "Skill Tinos", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif`.
+
+The [local stylesheet](privacy-portal/assets/fonts/tinos.css) maps the bundled Latin Tinos Regular to 400 and Bold to 600–700. Keep the `fonts/` directory intact. Other families use the fonts available on the device.
+
+## Reference implementation
 
 [Policy module](privacy-portal/assets/privacy-policy.mjs) · [Workflows](privacy-portal/references/workflow.md) · [API and record contracts](privacy-portal/references/integration.md) · [Acceptance checklist](privacy-portal/references/acceptance.md)
 
@@ -61,7 +97,7 @@ Keep generation and review in separate fields. A job progresses from `queued` to
 | Result | Condition |
 | --- | --- |
 | `not_found` | Missing job, invalid identity or ID, or another owner’s job. A shared response avoids exposing another account’s requests. |
-| `review_required` | The server enables `reviewRequired` and approval is missing. The default is false. |
+| `review_required` | `reviewRequired` is non-boolean, or it is `true` and approval is missing. Omitting it defaults to `false`. |
 | `not_ready` | State differs from `ready` or the object key does not match the owner and request ID. |
 | `invalid_expiry` | Invalid clock, expiration or link limit. Timestamps use milliseconds. `maxSeconds` takes a positive integer in seconds. |
 | `expired` | The file has expired or has less than one full second left. |
@@ -72,7 +108,7 @@ Verify ownership and use an idempotency key when creating a job. Workers should 
 ## Account deletion and verification
 
 1. **Explain the scope.** Describe irreversibility, pending exports and retention exceptions. `deletionIntentAllowed` requires `confirmed === true`. The string `"true"` fails.
-2. **Check the proof.** `isRecentProof` checks account, session and purpose. Deletion requires `delete-account` and `consumed === false`. The verification time cannot be in the future and must be at most 300,000 milliseconds old by default. Expiration must be strictly later than the current time.
+2. **Check the proof.** `isRecentProof` checks account, session and purpose as nonblank strings. Deletion requires `delete-account` and `consumed === false`. The verification time cannot be in the future and must be at most 300,000 milliseconds old by default. Expiration must be strictly later than the current time.
 3. **Consume atomically.** Recheck and consume the unused proof in a server-side transaction and create a traceable, retryable cleanup job. A successful predicate alone cannot prevent concurrent reuse.
 4. **Execute and report.** Revoke sessions, prevent new writes, resolve work in progress and delete or anonymize records under the applicable policy. Report third-party grant revocation separately as successful, failed or unavailable.
 
@@ -80,31 +116,6 @@ Verify ownership and use an idempotency key when creating a job. Workers should 
 
 - `visibleLoginEvents` filters to the owner’s valid events within the retention window, excludes future records and sorts newest first. Defaults are seven days and 50 entries. Supported limits are 1–365 days and 1–100 entries. Results contain only time, event kind, provider, device and browser labels. Escape labels on display and enforce ownership and pagination in the database.
 - The workflow guide covers policy publication and consent receipts. Check publisher permissions and revisions before publishing, expose effective content, and record the versions actually shown along with verified identity and server time. The application must assess its own retention and compliance requirements.
-
-## Install the Agent Skill
-
-From the target project's root, copy the inner directory containing [SKILL.md](privacy-portal/SKILL.md), its assets and references. For user-wide use, place the same directory in `~/.agents/skills/`. Other compatible assistants can import that directory directly.
-
-```bash
-git clone https://github.com/matin-lauds/privacy-portal.git
-mkdir -p .agents/skills
-cp -R privacy-portal/privacy-portal .agents/skills/
-```
-
-<details>
-<summary>Windows PowerShell</summary>
-
-```powershell
-git clone https://github.com/matin-lauds/privacy-portal.git
-New-Item -ItemType Directory -Force .agents/skills | Out-Null
-Copy-Item -Recurse privacy-portal/privacy-portal .agents/skills/
-```
-
-</details>
-
-Try this request in Codex.
-
-> $privacy-portal Design export and deletion workflows around our existing sessions and database. Test cross-account requests, expiring links and repeated proof use.
 
 ## Verification
 
@@ -114,8 +125,12 @@ cd privacy-portal
 npm test
 ```
 
-[Six unit tests](privacy-portal/assets/privacy-policy.test.mjs) cover object keys, proof bindings and freshness, download ownership and expiry, review state, deletion confirmation and event filtering. Separately test concurrent proof consumption, storage signing, job retries and external revocation failures. The suite exercises policy decisions using synthetic data.
+[Unit tests](privacy-portal/assets/privacy-policy.test.mjs) cover object keys, proof bindings and freshness, download ownership and expiry, review state, deletion confirmation and event filtering. Separately test concurrent proof consumption, storage signing, job retries and external revocation failures. The suite exercises policy decisions using synthetic data.
 
 ## License
 
-[MIT](LICENSE). Third-party dependencies retain their respective licenses.
+[Noncommercial License 1.0](LICENSE) · Copyright © 2026 Amireux ([@matin-lauds](https://github.com/matin-lauds)).
+
+You may install, use, adapt and share this version for noncommercial purposes under the license. **Commercial use requires prior written permission.** Contact [@matin-lauds](https://github.com/matin-lauds) with the intended use, distribution and duration. Earlier versions retain their original terms.
+
+The bundled [Tinos](https://fontsource.org/fonts/tinos) files from `@fontsource/tinos` 6.0.2 retain their separate [SIL Open Font License 1.1](privacy-portal/assets/fonts/OFL.txt).

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy &amp; data · Offline preview</title>
+<link rel="stylesheet" href="./fonts/tinos.css">
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#f5f5f6; background:#141416; color-scheme:dark;
+  font:15px/1.45 'Times New Roman','Skill Tinos','Noto Serif SC','Source Han Serif SC','Songti SC',serif }
+aside { position:fixed; inset:0 auto 0 0; width:206px; padding:16px 14px; background:#0e0e10; border-right:1px solid #2c2c30; display:flex; flex-direction:column }
+.title { font-size:24px; letter-spacing:-.6px; padding:0 7px }
+aside p { font-size:13px; color:#adadb6; margin:24px 8px 6px; letter-spacing:.35px }
+button { font:inherit; color:inherit; background:none; padding:6px 11px; cursor:pointer; border-radius:7px; border:1px solid transparent }
+nav button { font-size:14px; display:flex; align-items:center; gap:9px; margin:2px 0; color:#dadade; width:100% }
+nav button[aria-current] { background:#242427; border-color:#36363a; font-weight:bold; color:white }
+nav button:hover { background:#222225 }
+svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round }
+footer { margin-top:auto; padding:14px 7px 5px; border-top:1px solid #2c2c30; font-size:13px; color:#c3c3ca; overflow-wrap:anywhere }
+main { margin-left:206px; padding:25px 5vw 50px 9vw }
+.badge { position:absolute; top:16px; right:22px; background:#222225; border:1px solid #37373c; border-radius:20px; padding:5px 12px; font-size:13px }
+section { max-width:700px }
+h1 { font-size:23px; margin:0 0 20px; letter-spacing:-.45px }
+h2 { font-size:18px; margin:0 0 9px }
+ol,ul { background:#1b1b1e; list-style:none; margin:0 0 26px; padding:0; border-radius:13px; border:1px solid #2e2e33; counter-reset:step }
+li { padding:13px 16px; position:relative; overflow-wrap:anywhere }
+ol li { padding-left:48px; counter-increment:step }
+ol li:before { content:counter(step); position:absolute; left:14px; top:13px; width:23px; line-height:23px; text-align:center; background:#262629; border-radius:50%; border:1px solid #3b3b3f }
+li + li { border-top:1px solid #303034 }
+li p { margin:4px 0 0; color:#ceced3 }
+section button { padding:7px 15px; background:#f2f2f3; color:#141416; font-weight:bold; font-size:14px }
+section button:hover { background:#d7d7db }
+:focus-visible { outline:2px solid #9ebefa; outline-offset:3px }
+h1:focus { outline:none }
+@media(max-width:820px) {
+  aside { position:static; width:auto; padding:15px 18px; border:0; border-bottom:1px solid #303034 }
+  aside p,footer { display:none }
+  nav { display:flex; flex-wrap:wrap; gap:4px; margin-top:10px }
+  nav button { width:auto; padding:5px 7px; gap:5px }
+  main { margin:0; padding:24px 18px }
+  .badge { right:15px; top:18px }
+  .title { padding:0; font-size:21px }
+}
+</style>
+<aside>
+  <div class="title">Your account</div>
+  <p>Privacy &amp; Data</p>
+  <nav aria-label="Privacy settings">
+    <button aria-current="page" aria-controls="export">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M12 11v7m-3-3 3 3 3-3"/></svg>Export Data
+    </button>
+    <button aria-controls="history">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v6l3 2"/></svg>Export History
+    </button>
+    <p>Account Security</p>
+    <button aria-controls="activity">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM9 12l2 2 4-5"/></svg>Login Activity
+    </button>
+  </nav>
+  <footer>reader@example.invalid</footer>
+</aside>
+<main>
+  <div class="badge">Offline preview</div>
+  <section id="export">
+    <h1 tabindex="-1">Export Data</h1>
+    <h2>What Happens Next</h2>
+    <ol>
+      <li><b>Submit an export request</b><p>We’ll collect your profile, preferences and saved reading lists in a JSON file.</p></li>
+      <li><b>Review your request</b><p>In this example, a reviewer checks each request. Follow its progress in Export History.</p></li>
+      <li><b>Download your file</b><p>Once approved, your file is available for 7 days. A private download link lasts up to 15 minutes and expires with the file.</p></li>
+    </ol>
+    <button id="request">Preview an export request</button>
+  </section>
+  <section id="history" hidden>
+    <h1 tabindex="-1">Export History</h1>
+    <ul>
+      <li id="current" hidden><b>Personal data · JSON</b><p id="status"></p></li>
+      <li><b>Previous export · Expired</b><p>The 7-day download window has ended.</p></li>
+    </ul>
+    <button id="advance">Preview an export request</button>
+    <p>No files are created and no email is sent in this example.</p>
+  </section>
+  <section id="activity" hidden>
+    <h1 tabindex="-1">Login Activity</h1>
+    <h2>Last 7 Days</h2>
+    <ul>
+      <li><b>Today, 10:18 UTC</b><p>Passkey sign-in · Safari on a phone</p></li>
+      <li><b>Yesterday, 18:42 UTC</b><p>Password sign-in · Firefox on a laptop</p></li>
+    </ul>
+  </section>
+</main>
+<script>
+const buttons = document.querySelectorAll('nav button');
+function show(id) {
+  for (const button of buttons) {
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    panel.hidden = panel.id !== id;
+    if (panel.hidden) button.removeAttribute('aria-current');
+    else button.setAttribute('aria-current', 'page');
+  }
+  document.getElementById(id).querySelector('h1').focus();
+}
+for (const button of buttons) button.onclick = () => show(button.getAttribute('aria-controls'));
+const request = document.getElementById('request'), advance = document.getElementById('advance');
+const states = [
+  ['', 'Preview an export request'],
+  ['Queued · Review pending', 'Preview completed file'],
+  ['File ready · Review pending. Download is unavailable until approval.', 'Preview approval'],
+  ['File ready · Approved. Download window open for 7 days.', 'Preview expiry'],
+  ['Expired · Download unavailable', 'Reset example']
+];
+let step = 0;
+function next() {
+  step = (step + 1) % states.length;
+  document.getElementById('current').hidden = step === 0;
+  document.getElementById('status').textContent = states[step][0];
+  advance.textContent = states[step][1];
+  request.textContent = step ? 'View export history' : states[0][1];
+  show(step ? 'history' : 'export');
+}
+request.onclick = () => step ? show('history') : next();
+advance.onclick = next;
+</script>
+</html>

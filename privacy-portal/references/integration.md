@@ -33,4 +33,8 @@ Privacy overview uses concise sections, not misleading switches: data access, ac
 
 ## Portable helper usage
 
-The included Node.js module implements policy-only checks. Provide `actor` and `job` from verified server data. Call `exportDownloadDecision` before signing any object. For permanent deletion, use `deletionIntentAllowed` with a server-verified proof; then consume that proof and enqueue the deletion in a transaction. The functions are stateless and cannot replace storage, transactional constraints, cryptographic verification, rate limiting or legal review.
+Provide `actor` and `job` from verified server data. Use nonblank strings for identity, session and purpose and nonnegative integer epoch milliseconds for times. Object key components accept only 1–128 ASCII letters, digits, underscores and hyphens. Map other identifiers to stable, unique storage IDs on the server.
+
+Call `exportDownloadDecision` immediately before signing. Resolve `reviewRequired` from server policy. It defaults to false when omitted, so stop if a required policy lookup fails. A non-boolean value denies signing. Recheck the remaining lifetime if signing is delayed.
+
+For permanent deletion, use `deletionIntentAllowed` with a server-verified proof. Recheck and consume that proof while enqueueing the deletion in one transaction. These stateless checks cannot provide storage, cryptographic verification, rate limiting or legal review.
